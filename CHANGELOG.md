@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.2
+
+- The window updates as soon as the mailbox, /played or a level up arrives.
+- Items whose name was not loaded yet get it a moment later, so the search finds them.
+- A bank that is still loading is read again instead of keeping old numbers.
+- The Aurelia minimap button has its own gold ring and no longer raises an error while you drag it.
+- Tooltip counts keep working on clients that hide tooltip data from addons.
+
 ## 1.0.1
 
 - One round Aurelia button on the minimap (the A with the sun) for all your Aurelia addons. Hover it to see
