@@ -275,11 +275,12 @@ local function QueueScan()
   end)
 end
 
+-- the inbox can still be filling when the first event comes: read it now and once more later
 local mailQueued = false
 local function QueueMail()
   if mailQueued then return end
   mailQueued = true
-  C_Timer.After(0.4, function()
+  C_Timer.After(0.6, function()
     mailQueued = false
     ScanMail()
     if ns.Refresh then ns.Refresh() end
@@ -341,7 +342,11 @@ f:SetScript("OnEvent", function(self, ev, a1, a2)
     if IsBankInteraction(a1) then OpenBank() end
   elseif ev == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
     if IsBankInteraction(a1) then bankOpen = false end
-  elseif ev == "MAIL_INBOX_UPDATE" or ev == "MAIL_SHOW" then
+  elseif ev == "MAIL_INBOX_UPDATE" then
+    ScanMail()
+    if ns.Refresh then ns.Refresh() end
+    QueueMail()
+  elseif ev == "MAIL_SHOW" then
     QueueMail()
   elseif ev == "TIME_PLAYED_MSG" then
     if type(a1) == "number" then
