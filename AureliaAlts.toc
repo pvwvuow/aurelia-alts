@@ -9,6 +9,7 @@
 ## X-License: MIT
 ## X-Website: https://github.com/pvwvuow/aurelia-alts
 ## X-CF-Name: Alt Tracker: Aurelia
+## X-Curse-Project-ID: 1856627
 ## Category: Inventory
 
 Kit.lua
