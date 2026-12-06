@@ -1,28 +1,50 @@
+<p align="center"><img src="docs/img/cover.jpg" alt="Alt Tracker: Aurelia" width="100%"></p>
+
 # Alt Tracker: Aurelia
 
-Gold, played time and every item on all your characters, in one small window, with item counts
-in every tooltip. Part of the Aurelia addon family: plain, fast, no libraries.
+<img src="docs/img/poster.jpg" alt="poster" width="280" align="right">
 
-## What it does
+**Which alt has my Runecloth?** Hover any item and the answer is already there, character by character.
 
-- **Characters**: gold (with the total), level, played time, last login, mail about to expire.
-- **Items**: bags, bank, warband bank (Retail), mailbox and equipped items of every character.
-- **Tooltips**: "Bags 3, Bank 40" for each character that has the item, plus the total.
-- **Find items**: type a name or item ID and see who has it.
+Alt Tracker quietly keeps a ledger of every character you play: gold, played time, and every item in
+bags, bank, warband bank, mail and equipped slots. It shows it where you need it, in the item
+tooltip, and in one small window.
 
-Log in once on each character, and open the bank and the mailbox once, so it can see them.
+## Features
+
+- **Item counts in every tooltip**, per character and in total: bags, bank, warband bank, mail, equipped
+- **All your gold** in one place, with level, played time and last login of each character
+- **Search** any item by name or ID across all characters
+- **Expiring mail** is flagged before it is lost
+- No libraries, no setup, no chat spam
 
 ## Commands
 
-- `/alts` open the window (also the minimap button and the Retail addon compartment)
-- `/alts find <item>` search all characters
-- `/alts tooltip` tooltip counts on/off
-- `/alts minimap` minimap button on/off
+| command | does |
+|---|---|
+| `/alts` | opens the window |
+| `/alts find <item>` | searches every character |
 
-## Notes
+Log in once on each character and open its bank and mailbox once; from then on it stays up to date.
 
-- Nothing is sent anywhere: all data stays in your SavedVariables.
-- Played time is asked for at login without the two chat lines `/played` prints (can be turned off).
-- Works on Retail, Classic Era, Classic progression servers and WoW Forever.
+## Game versions
 
-MIT licensed. Source: https://github.com/pvwvuow/aurelia-alts
+Retail, Classic Era, the Anniversary and progression Classic realms, and WoW Forever, from one zip.
+
+## Install
+
+CurseForge app, or unzip into `World of Warcraft/<flavor>/Interface/AddOns/`.
+
+<br clear="right">
+
+---
+
+<img src="docs/img/aurelia-logo.png" alt="Aurelia" width="88" align="left">
+
+**Aurelia** is a small family of quiet, well-made addons: Mouse Cursor, Emote Wheel, Bag Notebook,
+Alt Tracker, Addon Profiler, Reset Timers, Recipe Tracker and Character Journal.
+One look, no libraries, no clutter.
+
+<br clear="left">
+
+MIT license.
