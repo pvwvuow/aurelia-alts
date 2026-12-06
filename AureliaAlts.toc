@@ -1,0 +1,16 @@
+## Interface: 11509, 20506, 38002, 50504, 120105, 120107, 16001
+## Title: Aurelia: Alt Tracker
+## Notes: Gold, played time and every item on all your characters, with counts in item tooltips. /alts
+## Version: 1.0.0
+## Author: Aurelia
+## SavedVariables: AureliaAltsDB
+## IconTexture: Interface\Icons\INV_Misc_Coin_01
+## AddonCompartmentFunc: AureliaAlts_OnAddonCompartmentClick
+## X-License: MIT
+## X-Website: https://github.com/pvwvuow/aurelia-alts
+## X-CF-Name: Alt Tracker: Aurelia
+## Category: Inventory
+
+Kit.lua
+Core.lua
+UI.lua
