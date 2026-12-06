@@ -25,13 +25,19 @@ end
 
 local function SlotItem(bag, slot)
   if C_Container and C_Container.GetContainerItemInfo then
-    local info = C_Container.GetContainerItemInfo(bag, slot)
-    if type(info) == "table" then return info.itemID, info.stackCount, info.hyperlink end
-    return nil
+    local ok, info = pcall(C_Container.GetContainerItemInfo, bag, slot)
+    if ok and K.Readable(info) then
+      local id = info.itemID or K.IDFromLink(info.hyperlink)
+      return id, info.stackCount or 1, info.hyperlink
+    end
+    if ok and info == nil then return nil end
   end
   if GetContainerItemInfo then
-    local _, count, _, _, _, _, link, _, _, id = GetContainerItemInfo(bag, slot)
-    return id or K.IDFromLink(link), count, link
+    local ok, _, count, _, _, _, _, link, _, _, id = pcall(GetContainerItemInfo, bag, slot)
+    if ok then
+      if not link and GetContainerItemLink then link = GetContainerItemLink(bag, slot) end
+      return id or K.IDFromLink(link), count, link
+    end
   end
 end
 
@@ -69,11 +75,15 @@ local function BuildBagLists()
   table.sort(WARBAND)
 end
 
+-- item names for the search; a link that is not cached yet still gets its name later
 local function Remember(id, link)
-  if id and link and not db.names[id] then
-    local n = K.NameFromLink(link)
-    if n and n ~= "" then db.names[id] = n end
+  if not id or db.names[id] then return end
+  local n = type(link) == "string" and K.NameFromLink(link) or nil
+  if not n or n == "" then
+    local ok, v = pcall(K.ItemInfo, id)
+    if ok and type(v) == "string" then n = v end
   end
+  if n and n ~= "" then db.names[id] = n end
 end
 
 local function ScanList(list, into)
@@ -106,12 +116,14 @@ local function ScanBags()
     end
   end
   cur.equip = e
+  cur.bagsSeen = time()
 end
 
 local function ScanBank()
-  if not cur or not bankOpen then return end
+  if not cur or not bankOpen then return false end
   local t = {}
-  if ScanList(BANK, t) > 0 then
+  local got = ScanList(BANK, t) > 0
+  if got then
     cur.bank = t
     cur.bankSeen = time()
   end
@@ -122,6 +134,7 @@ local function ScanBank()
       db.warbandSeen = time()
     end
   end
+  return got
 end
 
 local function ScanMail()
@@ -139,6 +152,7 @@ local function ScanMail()
         local link = GetInboxItemLink and GetInboxItemLink(i, a)
         local id = K.IDFromLink(link)
         if id then
+          -- modern clients: name, itemID, texture, count; old ones: name, texture, count
           local r = { GetInboxItem(i, a) }
           local count = (r[2] == id) and r[4] or r[3]
           t[id] = (t[id] or 0) + (tonumber(count) or 1)
@@ -203,6 +217,16 @@ function ns.CountsFor(id)
   return rows, total + wb, wb
 end
 
+-- Names of items any character has but that have no name yet (item cache was empty).
+function ns.FillNames()
+  for _, c in pairs(db.chars) do
+    for _, where in ipairs({ c.bags, c.bank, c.mail, c.equip }) do
+      for id in pairs(where or {}) do Remember(id) end
+    end
+  end
+  for id in pairs(db.warband or {}) do Remember(id) end
+end
+
 function ns.Delete(key)
   if key == ns.me or not db.chars[key] then return false end
   db.chars[key] = nil
@@ -235,25 +259,47 @@ end
 
 -- events -------------------------------------------------------------------------------------
 local f = CreateFrame("Frame")
-local scanQueued = false
+local scanQueued, bankTries = false, 0
 local function QueueScan()
   if scanQueued then return end
   scanQueued = true
   C_Timer.After(0.4, function()
     scanQueued = false
     ScanBags()
-    ScanBank()
+    -- an open bank that reads as empty is still loading: look again a few times
+    if bankOpen and not ScanBank() and bankTries < 5 then
+      bankTries = bankTries + 1
+      C_Timer.After(1, QueueScan)
+    end
+    if ns.Refresh then ns.Refresh() end
+  end)
+end
+
+local mailQueued = false
+local function QueueMail()
+  if mailQueued then return end
+  mailQueued = true
+  C_Timer.After(0.4, function()
+    mailQueued = false
+    ScanMail()
     if ns.Refresh then ns.Refresh() end
   end)
 end
 
 local function IsBankInteraction(kind)
   local E = Enum and Enum.PlayerInteractionType
-  if type(E) ~= "table" then return false end
+  if type(E) ~= "table" or kind == nil then return false end
+  if kind == E.Banker or kind == E.CharacterBanker or kind == E.AccountBanker then return true end
   for k, v in pairs(E) do
-    if v == kind and type(k) == "string" and k:lower():find("bank") then return true end
+    if v == kind and type(k) == "string" and k:lower():find("bank") and not k:lower():find("guild") then return true end
   end
   return false
+end
+
+local function OpenBank()
+  bankOpen = true
+  bankTries = 0
+  QueueScan()
 end
 
 f:SetScript("OnEvent", function(self, ev, a1, a2)
@@ -275,9 +321,12 @@ f:SetScript("OnEvent", function(self, ev, a1, a2)
     if ns.CreateMinimap then ns.CreateMinimap() end
     local ok = K.On(self, "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "PLAYER_EQUIPMENT_CHANGED", "BANKFRAME_OPENED",
       "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
-      "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "MAIL_INBOX_UPDATE", "TIME_PLAYED_MSG", "PLAYER_LEVEL_UP", "PLAYER_LOGOUT")
+      "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "MAIL_INBOX_UPDATE", "MAIL_SHOW", "TIME_PLAYED_MSG", "PLAYER_LEVEL_UP",
+      "PLAYER_LOGOUT")
     if not ok.BAG_UPDATE_DELAYED then K.On(self, "BAG_UPDATE") end
     if db.opt.played then C_Timer.After(4, K.RequestPlayed) end
+    -- item names that were not in the cache at the first scan
+    C_Timer.After(8, function() ns.FillNames() end)
   elseif ev == "PLAYER_MONEY" then
     cur.money = GetMoney()
     if ns.Refresh then ns.Refresh() end
@@ -285,25 +334,25 @@ f:SetScript("OnEvent", function(self, ev, a1, a2)
     or ev == "PLAYERBANKSLOTS_CHANGED" or ev == "PLAYERBANKBAGSLOTS_CHANGED" then
     QueueScan()
   elseif ev == "BANKFRAME_OPENED" then
-    bankOpen = true
-    QueueScan()
+    OpenBank()
   elseif ev == "BANKFRAME_CLOSED" then
     bankOpen = false
   elseif ev == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
-    if IsBankInteraction(a1) then
-      bankOpen = true
-      QueueScan()
-    end
+    if IsBankInteraction(a1) then OpenBank() end
   elseif ev == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
     if IsBankInteraction(a1) then bankOpen = false end
-  elseif ev == "MAIL_INBOX_UPDATE" then
-    ScanMail()
+  elseif ev == "MAIL_INBOX_UPDATE" or ev == "MAIL_SHOW" then
+    QueueMail()
   elseif ev == "TIME_PLAYED_MSG" then
     if type(a1) == "number" then
       cur.played, cur.playedLevel, cur.playedAt = a1, a2, time()
+      if ns.Refresh then ns.Refresh() end
     end
   elseif ev == "PLAYER_LEVEL_UP" then
-    if type(a1) == "number" then cur.level = a1 end
+    if type(a1) == "number" then
+      cur.level = a1
+      if ns.Refresh then ns.Refresh() end
+    end
   elseif ev == "PLAYER_LOGOUT" then
     UpdateInfo()
     if cur.played and cur.playedAt then
